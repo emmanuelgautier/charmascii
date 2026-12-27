@@ -25,6 +25,7 @@ const (
 )
 
 // WritePNG renders lines as a PNG image and writes it to path.
+// Lines may carry ANSI foreground colors; uncolored text uses fgColorName.
 // bgColorName and fgColorName accept "black", "white", or a "#RRGGBB" hex string.
 // If meta has content, tEXt metadata chunks are embedded in the PNG.
 func WritePNG(path string, lines []string, bgColorName, fgColorName string, meta Metadata) error {
@@ -55,15 +56,26 @@ func WritePNG(path string, lines []string, bgColorName, fgColorName string, meta
 
 	d := &font.Drawer{
 		Dst:  img,
-		Src:  image.NewUniform(fg),
 		Face: face,
 	}
+	cellWidth, _ := face.GlyphAdvance('M')
 
 	for i, line := range lines {
-		plain := stripANSI(line)
-		y := pngPadding + i*lineHeight + metrics.Ascent.Ceil()
-		d.Dot = fixed.P(pngPadding, y)
-		d.DrawString(plain)
+		top := pngPadding + i*lineHeight
+		d.Dot = fixed.P(pngPadding, top+metrics.Ascent.Ceil())
+		for _, span := range ansiSpans(line, fg) {
+			d.Src = image.NewUniform(span.fg)
+			for _, r := range span.text {
+				glyph, ok := boxGlyphs[r]
+				if !ok {
+					d.DrawString(string(r))
+					continue
+				}
+				cell := image.Rect(d.Dot.X.Floor(), top, (d.Dot.X + cellWidth).Floor(), top+lineHeight)
+				drawBoxGlyph(img, cell, glyph, d.Src)
+				d.Dot.X += cellWidth
+			}
+		}
 	}
 
 	var buf bytes.Buffer
