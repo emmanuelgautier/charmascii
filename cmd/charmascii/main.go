@@ -83,8 +83,9 @@ optional borders, colors, gradients, and multiple output formats.`,
 				Width:       width,
 				Gradient:    gradient,
 				BgColor:     bgColor,
-				NoColor:     noColor || !output.IsTerminal(os.Stdout),
-				TextShadow:  textShadow,
+				// PNG is colored from the ANSI codes, even when stdout is not a terminal.
+				NoColor:    noColor || (outputFmt != "png" && !output.IsTerminal(os.Stdout)),
+				TextShadow: textShadow,
 			}
 
 			result, err := charmascii.Generate(text, opts)
@@ -110,7 +111,7 @@ optional borders, colors, gradients, and multiple output formats.`,
 			case "txt":
 				return output.WriteTXT(dest, result.Lines, meta)
 			case "png":
-				return output.WritePNG(dest, result.Lines, bgColor, textColor, meta)
+				return output.WritePNG(dest, strings.Split(result.Styled, "\n"), bgColor, textColor, meta)
 			case "svg":
 				return output.WriteSVG(dest, result.Lines, bgColor, textColor, meta)
 			case "json":
