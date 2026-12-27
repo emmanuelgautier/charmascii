@@ -35,12 +35,12 @@ builds:
 
 archives:
   - id: charmascii
-    builds: [charmascii]
+    ids: [charmascii]
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
-    format: tar.gz
+    formats: [tar.gz]
     format_overrides:
       - goos: windows
-        format: zip
+        formats: [zip]
     files:
       - LICENSE
       - README.md
@@ -51,10 +51,10 @@ checksum:
 
 signs:
   - cmd: cosign
+    signature: "${artifact}.sigstore.json"
     args:
       - "sign-blob"
-      - "--output-certificate=${certificate}"
-      - "--output-signature=${signature}"
+      - "--bundle=${signature}"
       - "${artifact}"
       - "--yes"
     artifacts: checksum
@@ -62,77 +62,57 @@ signs:
 
 docker_signs:
   - cmd: cosign
+    artifacts: manifests
+    output: true
     args:
       - "sign"
-      - "${artifact}"
+      - "${artifact}@${digest}"
       - "--yes"
-    artifacts: all
 
-dockers:
-  - id: charmascii-amd64
+dockers_v2:
+  - id: charmascii
     ids: [charmascii]
-    goos: linux
-    goarch: amd64
-    image_templates:
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-amd64"
-      - "ghcr.io/emmanuelgautier/charmascii:v{{ .Major }}-amd64"
-    use: buildx
-    dockerfile: Dockerfile
-    build_flag_templates:
-      - "--platform=linux/amd64"
-      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
-      - "--label=org.opencontainers.image.description=Converts text to styled ASCII art"
-      - "--label=org.opencontainers.image.version={{ .Version }}"
-      - "--label=org.opencontainers.image.source=https://github.com/emmanuelgautier/charmascii"
-      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
-      - "--label=org.opencontainers.image.licenses=MIT"
+    images:
+      - "ghcr.io/emmanuelgautier/charmascii"
+    tags:
+      - "{{ .Tag }}"
+      - "v{{ .Major }}"
+      - latest
+    platforms:
+      - linux/amd64
+      - linux/arm64
+    labels:
+      "org.opencontainers.image.title": "{{ .ProjectName }}"
+      "org.opencontainers.image.description": "Converts text to styled ASCII art"
+      "org.opencontainers.image.version": "{{ .Version }}"
+      "org.opencontainers.image.source": "https://github.com/emmanuelgautier/charmascii"
+      "org.opencontainers.image.revision": "{{ .FullCommit }}"
+      "org.opencontainers.image.licenses": "MIT"
 
-  - id: charmascii-arm64
-    ids: [charmascii]
-    goos: linux
-    goarch: arm64
-    image_templates:
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-arm64"
-      - "ghcr.io/emmanuelgautier/charmascii:v{{ .Major }}-arm64"
-    use: buildx
-    dockerfile: Dockerfile
-    build_flag_templates:
-      - "--platform=linux/arm64"
-      - "--label=org.opencontainers.image.title={{ .ProjectName }}"
-      - "--label=org.opencontainers.image.description=Converts text to styled ASCII art"
-      - "--label=org.opencontainers.image.version={{ .Version }}"
-      - "--label=org.opencontainers.image.source=https://github.com/emmanuelgautier/charmascii"
-      - "--label=org.opencontainers.image.revision={{ .FullCommit }}"
-      - "--label=org.opencontainers.image.licenses=MIT"
-
-docker_manifests:
-  - name_template: "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}"
-    image_templates:
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-amd64"
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-arm64"
-  - name_template: "ghcr.io/emmanuelgautier/charmascii:v{{ .Major }}"
-    image_templates:
-      - "ghcr.io/emmanuelgautier/charmascii:v{{ .Major }}-amd64"
-      - "ghcr.io/emmanuelgautier/charmascii:v{{ .Major }}-arm64"
-  - name_template: "ghcr.io/emmanuelgautier/charmascii:latest"
-    image_templates:
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-amd64"
-      - "ghcr.io/emmanuelgautier/charmascii:{{ .Tag }}-arm64"
-
-brews:
+homebrew_casks:
   - name: charmascii
     ids: [charmascii]
+    binaries: [charmascii]
+    # The cask lives in this repository (Casks/), so no separate tap is needed.
+    # main requires pull requests, so each release opens one.
     repository:
       owner: emmanuelgautier
-      name: homebrew-tap
-      token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
+      name: charmascii
+      branch: "cask-{{ .Version }}"
+      pull_request:
+        enabled: true
+        base:
+          branch: main
+    skip_upload: auto
     homepage: "https://github.com/emmanuelgautier/charmascii"
     description: "Converts text to styled ASCII art with borders, colors, and multiple output formats"
-    license: "MIT"
-    install: |
-      bin.install "charmascii"
-    test: |
-      system "#{bin}/charmascii", "--version"
+    hooks:
+      post:
+        # The binary is not notarized: without this, macOS Gatekeeper blocks it.
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/charmascii"]
+          end
 
 snapcrafts:
   - name: charmascii
@@ -196,4 +176,4 @@ release:
   name_template: "v{{.Version}}"
 
 snapshot:
-  name_template: "{{ .Tag }}-next"
+  version_template: "{{ .Tag }}-next"
