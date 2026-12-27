@@ -21,7 +21,8 @@
 ### Homebrew (macOS/Linux)
 
 ```bash
-brew install emmanuelgautier/tap/charmascii
+brew tap emmanuelgautier/charmascii https://github.com/emmanuelgautier/charmascii
+brew install --cask emmanuelgautier/charmascii/charmascii
 ```
 
 ### Snap (Linux)
@@ -58,11 +59,10 @@ Pre-built binaries for Linux, macOS, and Windows are available on the [releases 
 
 ```bash
 cosign verify-blob \
-  --certificate charmascii_<version>_checksums.txt.pem \
-  --signature charmascii_<version>_checksums.txt.sig \
+  --bundle checksums.txt.sigstore.json \
   --certificate-identity-regexp "https://github.com/emmanuelgautier/charmascii" \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  charmascii_<version>_checksums.txt
+  checksums.txt
 ```
 
 ## CLI Usage

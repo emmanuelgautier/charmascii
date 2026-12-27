@@ -1,3 +1,4 @@
 FROM scratch
-COPY charmascii /charmascii
+ARG TARGETPLATFORM
+COPY $TARGETPLATFORM/charmascii /charmascii
 ENTRYPOINT ["/charmascii"]

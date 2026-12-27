@@ -2,6 +2,8 @@ name: CI
 
 on:
   push:
+    tags:
+      - "v*.*.*"
     branches:
       - main
   pull_request:
@@ -27,12 +29,12 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Setup Go environment
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.26"
+          go-version: "1.27"
 
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10
 
       - name: Build
         shell: bash
@@ -41,3 +43,80 @@ jobs:
       - name: Test
         shell: bash
         run: go test -coverprofile=coverage.out -covermode=atomic ./...
+
+  publish:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: write # GitHub release and cask branch
+      id-token: write # keyless cosign signing
+      packages: write # GHCR
+      pull-requests: write # cask pull request
+
+    env:
+      # Snap and Chocolatey are published only when their secret is set
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+      CHOCOLATEY_API_KEY: ${{ secrets.CHOCOLATEY_API_KEY }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Go environment
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+
+      - uses: docker/setup-buildx-action@v4
+
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - uses: sigstore/cosign-installer@v4.1.4
+
+      - name: Install Snapcraft
+        if: env.SNAPCRAFT_STORE_CREDENTIALS != ''
+        run: |
+          sudo snap install snapcraft --classic
+          mkdir -p "$HOME/.cache/snapcraft/download" "$HOME/.cache/snapcraft/stage-packages"
+
+      - name: Install Chocolatey
+        if: env.CHOCOLATEY_API_KEY != ''
+        # choco has no native Linux build, so a wrapper runs it from the official image
+        # with the workspace mounted at the same path. It must run as root there, so the
+        # files it writes are handed back to the runner user afterwards.
+        run: |
+          {
+            echo '#!/usr/bin/env bash'
+            echo "CHOCO_IMAGE=chocolatey/choco:v${CHOCOLATEY_VERSION}-linux"
+            cat <<'EOF'
+          exec docker run --rm -v "$PWD:$PWD" -w "$PWD" -e OWNER="$(id -u):$(id -g)" "$CHOCO_IMAGE" \
+            sh -c 'choco "$@"; rc=$?; chown -R "$OWNER" "$PWD"; exit $rc' choco "$@"
+          EOF
+          } | sudo tee /usr/local/bin/choco > /dev/null
+          sudo chmod +x /usr/local/bin/choco
+          choco --version
+        env:
+          CHOCOLATEY_VERSION: 2.7.5
+
+      - name: Select publishers
+        id: publishers
+        run: |
+          skip=()
+          [ -n "$SNAPCRAFT_STORE_CREDENTIALS" ] || skip+=(snapcraft)
+          [ -n "$CHOCOLATEY_API_KEY" ] || skip+=(chocolatey)
+          (IFS=,; echo "args=${skip:+--skip=${skip[*]}}" >> "$GITHUB_OUTPUT")
+
+      - uses: goreleaser/goreleaser-action@v7
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --clean ${{ steps.publishers.outputs.args }}
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

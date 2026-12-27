@@ -22,7 +22,9 @@ If missing, tell the user how to install it (don't try to build it from
 source on their behalf — that assumes a repo checkout they may not have):
 
 ```bash
-brew install emmanuelgautier/tap/charmascii   # macOS/Linux
+# macOS/Linux
+brew tap emmanuelgautier/charmascii https://github.com/emmanuelgautier/charmascii
+brew install --cask emmanuelgautier/charmascii/charmascii
 go install github.com/emmanuelgautier/charmascii/cmd/charmascii@latest
 ```
 
