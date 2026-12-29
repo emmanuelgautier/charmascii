@@ -3,7 +3,7 @@ module github.com/emmanuelgautier/charmascii
 go 1.27.0
 
 require (
-	charm.land/lipgloss/v2 v2.1.1
+	charm.land/lipgloss/v2 v2.1.2
 	github.com/box-cli-maker/box-cli-maker/v3 v3.1.0
 	github.com/mark3labs/mcp-go v1.10.0
 	github.com/spf13/cobra v1.10.2
@@ -13,7 +13,7 @@ require (
 
 require (
 	github.com/charmbracelet/colorprofile v0.4.3 // indirect
-	github.com/charmbracelet/ultraviolet v0.0.0-20261216112014-4a8c41abade1 // indirect
+	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f // indirect
 	github.com/charmbracelet/x/ansi v0.12.2 // indirect
 	github.com/charmbracelet/x/term v0.2.2 // indirect
 	github.com/charmbracelet/x/termios v0.1.1 // indirect
